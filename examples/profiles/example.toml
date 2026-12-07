@@ -1,0 +1,19 @@
+# Example macnotify profile. Copy to ~/.config/macnotify/profiles/<name>.toml
+# (profiles are local and should not be committed).
+
+# Shown as the notification's sender (app name).
+display_name = "Example"
+
+# PNG or ICNS. Relative paths resolve from this file's directory.
+# Generate one from an emoji: swift scripts/emoji-icon.swift "🔔" ~/.config/macnotify/icons/example.png
+icon = "~/.config/macnotify/icons/example.png"
+
+# Defaults; each can be overridden on the command line.
+title = "Example"
+subtitle = ""
+sound = "default"          # "default", "none", or a name from /System/Library/Sounds (e.g. "Sosumi")
+open_url = ""              # opened when the notification is clicked
+
+# Best effort: macOS has no API for unsigned tools to bypass Focus/Do Not Disturb.
+# When true, `macnotify doctor` reminds you to allow this profile's app in each Focus.
+break_through_dnd = false

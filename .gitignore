@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+# Local profiles and icons must never be committed.
+/profiles/
+*.local.toml
+*.local.json
