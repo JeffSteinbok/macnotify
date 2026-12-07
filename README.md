@@ -30,8 +30,10 @@ generates per-app bundles. macnotify is a thin layer on top of it and adds:
 - **Local profiles** with defaults (`~/.config/macnotify/profiles/<name>.toml|json`). They
   stay on your machine and are never part of this repo.
 - **Automatic rebuilds.** Every `send` hashes the profile file plus its icon. When either
-  changes, or the profile's app is missing, macnotify re-runs `grrr apps add`, sets the
-  app's display name, and ad-hoc re-signs it (`codesign --force --deep -s -`).
+  changes, or the profile's app is missing, macnotify re-runs `grrr apps add`, removes the
+  Homebrew quarantine flag the app inherits (otherwise Gatekeeper blocks it with a
+  "cannot be opened" prompt), sets the app's display name, and ad-hoc re-signs it
+  (`codesign --force --deep -s -`).
 - **`.icns` icons**, converted with `sips`.
 - **`doctor`**, a quick health check.
 - **Fallback:** if growlrrr is missing or fails, it falls back to `osascript display notification`.

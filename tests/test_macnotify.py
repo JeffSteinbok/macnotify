@@ -124,7 +124,7 @@ class RebuildOnChangeTests(TempEnv):
         def fake_run(cmd, **kw):
             calls.append(cmd)
             if cmd[1:3] == ["apps", "add"]:
-                installed["macnotify-kt"] = {"name": "macnotify-kt", "path": ""}
+                installed["macnotify-kt"] = {"name": "macnotify-kt", "path": "/apps/kt.app"}
             out = json.dumps(list(installed.values())) if cmd[1:3] == ["apps", "list"] else ""
             return mock.Mock(returncode=0, stdout=out, stderr="")
 
@@ -133,6 +133,7 @@ class RebuildOnChangeTests(TempEnv):
             add = [c for c in calls if c[1:3] == ["apps", "add"]]
             self.assertEqual(add, [["grrr", "apps", "add", "--appId", "macnotify-kt",
                                     "--appIcon", str(self.icon.resolve())]])
+            self.assertIn(["xattr", "-dr", "com.apple.quarantine", "/apps/kt.app"], calls)
             calls.clear()
             self.assertFalse(macnotify.sync_app(self.profile(), "grrr"))
             self.assertFalse([c for c in calls if c[1:3] == ["apps", "add"]])

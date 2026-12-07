@@ -259,6 +259,11 @@ def sync_app(profile: Profile, grrr: str, force: bool = False) -> bool:
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or res.stdout.strip() or "grrr apps add failed")
     app_path = grrr_apps(grrr).get(profile.app_id, {}).get("path", "")
+    if app_path:
+        # grrr copies its own binary into the bundle. If growlrrr came from a Homebrew
+        # cask, the copy inherits com.apple.quarantine, and Gatekeeper blocks the
+        # ad-hoc-signed bundle ("cannot be opened") on first launch.
+        run(["xattr", "-dr", "com.apple.quarantine", app_path])
     if app_path and profile.display_name != profile.app_id:
         warning = _set_display_name(app_path, profile.display_name)
         if warning:
@@ -484,6 +489,11 @@ def cmd_doctor(args) -> int:
             synced = not needs_rebuild(p, apps)
             print(f"  • {p.name}: app {p.app_id} "
                   f"{'in sync' if synced else 'will be rebuilt on next send'}")
+            app_path = apps.get(p.app_id, {}).get("path")
+            if app_path:
+                q = run(["xattr", "-r", "-p", "com.apple.quarantine", app_path])
+                report(not q.stdout.strip(), f"{p.name}: app not quarantined",
+                       f"run: macnotify profile sync {p.name} --force")
         if p.break_through_dnd:
             print(f"    ! {p.name}: break_through_dnd is best effort. Add the app "
                   f"'{p.display_name}' to System Settings → Focus → (each Focus) → Allowed Apps.")
