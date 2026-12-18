@@ -36,8 +36,12 @@ separate app bundle. macnotify builds on
 - **Local profiles** with defaults (`~/.config/macnotify/profiles/<name>.toml|json`).
 - **Automatic rebuilds.** Every `send` hashes the profile file plus its icon. When either
   changes, or the profile's app is missing, macnotify rebuilds the app with growlrrr,
-  removes the Homebrew quarantine flag it inherits (otherwise Gatekeeper blocks it with a
-  "cannot be opened" prompt), sets the display name, and ad-hoc re-signs it.
+  sets the display name, and ad-hoc re-signs it.
+- **Quarantine cleanup.** growlrrr copies its own program into each app, both when the
+  app is created and whenever `grrr apps update` runs after a growlrrr upgrade. With a
+  Homebrew install, each copy inherits macOS's quarantine flag, and Gatekeeper then
+  refuses to open the ad-hoc-signed app ("cannot be opened"). Before every send,
+  macnotify removes that flag from the profile's app, and only that app.
 - **`.icns` icons**, converted with `sips`.
 - **`doctor`**, a quick health check.
 - **Fallback:** if growlrrr is missing or fails, it falls back to `osascript display notification`.
