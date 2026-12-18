@@ -6,49 +6,63 @@ Configurable macOS notifier with per-profile icons.
 macnotify send --profile build-bot --message "Deploy finished" --open https://example.com/run/42
 ```
 
-Each **profile** is a small local file with a name, icon, default title/subtitle/sound,
-and an optional click URL. Each profile gets its own tiny app bundle, so its notifications
-show **its own icon and name** in Notification Center. Clicking a notification opens the URL.
+## Why use it
 
-## Why this exists (and what it builds on)
+Scripts, cron jobs, CI watchers and AI agents often need to get your attention. A plain
+`osascript` notification works, but every alert looks the same: a generic Script Editor
+icon, no way to tell sources apart at a glance, and nothing happens when you click it.
 
-macOS always shows the *sending app's* icon on a notification. You can't set an icon per
-notification, so a custom icon needs a separate app bundle. Existing tools checked
-(December 2026):
+macnotify gives each source its own identity:
 
-| Tool | Per-sender icon | Click → URL | Notes |
-|---|---|---|---|
-| [terminal-notifier](https://github.com/julienXX/terminal-notifier) | ✗ (`-appIcon`/`-sender` broken on modern macOS) | ✓ | Uses deprecated `NSUserNotification` |
-| [alerter](https://github.com/vjeantet/alerter) | ✗ (same issue) | actions | terminal-notifier fork |
-| [yo](https://github.com/sheagcraig/yo) | only by rebuilding in Xcode | ✓ | Inactive since 2024 |
-| [herald](https://github.com/mdsakalu/herald) | ✗ single app icon | ✓ | Modern `UNUserNotificationCenter` |
-| [growlrrr](https://github.com/moltenbits/growlrrr) | ✓ `grrr apps add --appIcon` | ✓ `--open` | Modern, MIT, maintained |
+- **Recognizable at a glance.** Each profile has its own icon and name in Notification
+  Center, so "Build Bot" and "Slack scanner" don't look identical.
+- **Clickable.** A notification can open a URL (the failing build, the Slack thread, the
+  dashboard) when clicked.
+- **Per-source control in System Settings.** Each profile is a separate app to macOS, so
+  you can mute one, make another persistent, or let one through a Focus mode, without
+  affecting the rest.
+- **One-line calls from any script.** Defaults (title, sound, URL) live in the profile, so
+  callers only pass what changes.
+- **Nothing personal in your repos.** Profiles and icons live in `~/.config/macnotify`,
+  not in the scripts that send notifications.
 
-**growlrrr** already does the hard part: a Swift `UNUserNotificationCenter` app that
-generates per-app bundles. macnotify is a thin layer on top of it and adds:
+## How it works
 
-- **Local profiles** with defaults (`~/.config/macnotify/profiles/<name>.toml|json`). They
-  stay on your machine and are never part of this repo.
+macOS always shows the *sending app's* icon on a notification, so a custom icon needs a
+separate app bundle. macnotify builds on
+[**growlrrr**](https://github.com/moltenbits/growlrrr), a modern Swift notifier
+(`UNUserNotificationCenter`, MIT) that can generate those per-app bundles. macnotify adds:
+
+- **Local profiles** with defaults (`~/.config/macnotify/profiles/<name>.toml|json`).
 - **Automatic rebuilds.** Every `send` hashes the profile file plus its icon. When either
-  changes, or the profile's app is missing, macnotify re-runs `grrr apps add`, removes the
-  Homebrew quarantine flag the app inherits (otherwise Gatekeeper blocks it with a
-  "cannot be opened" prompt), sets the app's display name, and ad-hoc re-signs it
-  (`codesign --force --deep -s -`).
+  changes, or the profile's app is missing, macnotify rebuilds the app with growlrrr,
+  removes the Homebrew quarantine flag it inherits (otherwise Gatekeeper blocks it with a
+  "cannot be opened" prompt), sets the display name, and ad-hoc re-signs it.
 - **`.icns` icons**, converted with `sips`.
 - **`doctor`**, a quick health check.
 - **Fallback:** if growlrrr is missing or fails, it falls back to `osascript display notification`.
 
 ## Install
 
-Requires macOS and Python 3.11+ (TOML profiles; JSON profiles work on older Python).
+Requires macOS, [Homebrew](https://brew.sh) (for growlrrr), and Python 3.11+ (TOML
+profiles; JSON profiles work on older Python).
 
 ```sh
 git clone https://github.com/JeffSteinbok/macnotify.git
 cd macnotify
-./install.sh            # brew installs growlrrr if needed, copies macnotify to ~/.local/bin
-# or: make deps && make install   (PREFIX=/usr/local to change location)
+./install.sh     # installs growlrrr with Homebrew if needed, copies macnotify to ~/.local/bin
 macnotify doctor
 ```
+
+Or step by step:
+
+```sh
+brew install moltenbits/tap/growlrrr   # provides the `grrr` command (also: make deps)
+make install                           # PREFIX=/usr/local to change location
+```
+
+Make sure `~/.local/bin` is on your `PATH`. Without growlrrr, macnotify still works but
+uses the plain osascript fallback (generic icon, no click URL).
 
 ## Profiles
 
