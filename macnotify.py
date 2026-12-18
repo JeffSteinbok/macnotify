@@ -245,20 +245,10 @@ def _set_display_name(app_path: str, display_name: str) -> str | None:
     return None
 
 
-def clear_quarantine(app_path: str) -> None:
-    # grrr copies its own binary into each app bundle, on `apps add` and again on
-    # `apps update` (run after growlrrr upgrades). If growlrrr came from a Homebrew cask,
-    # each copy inherits com.apple.quarantine, and Gatekeeper refuses to open the
-    # ad-hoc-signed bundle ("cannot be opened"). Clear it on every send, not just rebuilds.
-    if app_path:
-        run(["xattr", "-dr", "com.apple.quarantine", app_path])
-
-
 def sync_app(profile: Profile, grrr: str, force: bool = False) -> bool:
     """Ensure the growlrrr app for this profile matches. Returns True if rebuilt."""
     apps = grrr_apps(grrr)
     if not force and not needs_rebuild(profile, apps):
-        clear_quarantine(apps.get(profile.app_id, {}).get("path", ""))
         return False
     with tempfile.TemporaryDirectory() as tmp:
         cmd = [grrr, "apps", "add", "--appId", profile.app_id]
@@ -269,7 +259,6 @@ def sync_app(profile: Profile, grrr: str, force: bool = False) -> bool:
     if res.returncode != 0:
         raise RuntimeError(res.stderr.strip() or res.stdout.strip() or "grrr apps add failed")
     app_path = grrr_apps(grrr).get(profile.app_id, {}).get("path", "")
-    clear_quarantine(app_path)
     if app_path and profile.display_name != profile.app_id:
         warning = _set_display_name(app_path, profile.display_name)
         if warning:
@@ -469,11 +458,6 @@ def cmd_doctor(args) -> int:
             synced = not needs_rebuild(p, apps)
             print(f"  • {p.name}: app {p.app_id} "
                   f"{'in sync' if synced else 'will be rebuilt on next send'}")
-            app_path = apps.get(p.app_id, {}).get("path")
-            if app_path:
-                q = run(["xattr", "-r", "-p", "com.apple.quarantine", app_path])
-                report(not q.stdout.strip(), f"{p.name}: app not quarantined",
-                       f"run: macnotify profile sync {p.name} (or just send; it clears this)")
         if p.break_through_dnd:
             print(f"    ! {p.name}: break_through_dnd is best effort. Add the app "
                   f"'{p.display_name}' to System Settings → Focus → (each Focus) → Allowed Apps.")

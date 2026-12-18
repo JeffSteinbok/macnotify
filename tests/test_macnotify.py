@@ -133,13 +133,10 @@ class RebuildOnChangeTests(TempEnv):
             add = [c for c in calls if c[1:3] == ["apps", "add"]]
             self.assertEqual(add, [["grrr", "apps", "add", "--appId", "macnotify-kt",
                                     "--appIcon", str(self.icon.resolve())]])
-            self.assertIn(["xattr", "-dr", "com.apple.quarantine", "/apps/kt.app"], calls)
+            self.assertNotIn("xattr", [cmd[0] for cmd in calls])
             calls.clear()
             self.assertFalse(macnotify.sync_app(self.profile(), "grrr"))
-            self.assertFalse([c for c in calls if c[1:3] == ["apps", "add"]])
-            # growlrrr can re-copy a quarantined binary into an existing app at any
-            # time, so the flag is cleared on every send even without a rebuild.
-            self.assertIn(["xattr", "-dr", "com.apple.quarantine", "/apps/kt.app"], calls)
+            self.assertEqual(calls, [["grrr", "apps", "list", "--json"]])
 
 
 class SendTests(TempEnv):
