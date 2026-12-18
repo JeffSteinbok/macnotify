@@ -7,7 +7,7 @@ install:
 	@mkdir -p "$(BINDIR)"
 	install -m 0755 macnotify.py "$(BINDIR)/macnotify"
 	@echo "Installed $(BINDIR)/macnotify"
-	@command -v grrr >/dev/null || echo "Note: growlrrr not found. Run 'make deps' (or sends fall back to osascript)."
+	@command -v grrr >/dev/null || echo "Note: growlrrr not found. Run 'make deps' (sends fail without it)."
 
 deps:
 	brew install moltenbits/tap/growlrrr

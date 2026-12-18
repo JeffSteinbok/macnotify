@@ -142,25 +142,30 @@ class RebuildOnChangeTests(TempEnv):
             self.assertIn(["xattr", "-dr", "com.apple.quarantine", "/apps/kt.app"], calls)
 
 
-class SendFallbackTests(TempEnv):
+class SendTests(TempEnv):
     def setUp(self):
         super().setUp()
         self.p = macnotify.parse_profile(self.write("kt.toml", 'sound = "Sosumi"\n'))
         self.msg = macnotify.Message("T", "", 'say "x"', "Sosumi", "https://example.com")
 
-    def test_falls_back_to_osascript_when_grrr_missing(self):
-        ran = []
+    def test_missing_grrr_fails_without_sending(self):
         with mock.patch.object(macnotify, "grrr_bin", return_value=None), \
-             mock.patch.object(macnotify, "run", side_effect=lambda c, **k: ran.append(c) or mock.Mock(returncode=0)), \
-             mock.patch("sys.stderr"):
-            self.assertEqual(macnotify.send(self.p, self.msg), 0)
-        self.assertEqual(ran[0][0], "osascript")
-        self.assertIn('display notification "say \\"x\\""', ran[0][2])
-        self.assertIn('sound name "Sosumi"', ran[0][2])
+             mock.patch.object(macnotify, "run") as run, mock.patch("sys.stderr"):
+            self.assertEqual(macnotify.send(self.p, self.msg), macnotify.EXIT_FAILED)
+        run.assert_not_called()
 
-    def test_no_fallback_fails(self):
-        with mock.patch.object(macnotify, "grrr_bin", return_value=None), mock.patch("sys.stderr"):
-            self.assertEqual(macnotify.send(self.p, self.msg, allow_fallback=False), 1)
+    def test_grrr_failure_fails_without_sending_anything_else(self):
+        ran = []
+
+        def fake_run(cmd, **kw):
+            ran.append(cmd)
+            return mock.Mock(returncode=1, stdout="", stderr="boom")
+
+        with mock.patch.object(macnotify, "grrr_bin", return_value="grrr"), \
+             mock.patch.object(macnotify, "sync_app"), \
+             mock.patch.object(macnotify, "run", side_effect=fake_run), mock.patch("sys.stderr"):
+            self.assertEqual(macnotify.send(self.p, self.msg), macnotify.EXIT_FAILED)
+        self.assertEqual([c[:2] for c in ran], [["grrr", "send"]])
 
     def test_grrr_send_command(self):
         cmd = macnotify.grrr_send_cmd("grrr", self.p, self.msg)

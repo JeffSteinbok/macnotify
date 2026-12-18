@@ -7,7 +7,7 @@ if ! command -v grrr >/dev/null 2>&1; then
   if command -v brew >/dev/null 2>&1; then
     brew install moltenbits/tap/growlrrr
   else
-    echo "growlrrr not found and Homebrew unavailable; sends will fall back to osascript." >&2
+    echo "growlrrr not found and Homebrew unavailable; install growlrrr or sends will fail." >&2
   fi
 fi
 make install PREFIX="$PREFIX"

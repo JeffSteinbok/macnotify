@@ -44,7 +44,8 @@ separate app bundle. macnotify builds on
   macnotify removes that flag from the profile's app, and only that app.
 - **`.icns` icons**, converted with `sips`.
 - **`doctor`**, a quick health check.
-- **Fallback:** if growlrrr is missing or fails, it falls back to `osascript display notification`.
+- **No fallback.** If growlrrr is missing or fails, the send fails with exit code 1 and an
+  error on stderr, rather than silently sending a plain notification.
 
 ## Install
 
@@ -65,8 +66,7 @@ brew install moltenbits/tap/growlrrr   # provides the `grrr` command (also: make
 make install                           # PREFIX=/usr/local to change location
 ```
 
-Make sure `~/.local/bin` is on your `PATH`. Without growlrrr, macnotify still works but
-uses the plain osascript fallback (generic icon, no click URL).
+Make sure `~/.local/bin` is on your `PATH`. growlrrr is required; without it every send fails.
 
 ## Profiles
 
@@ -100,22 +100,14 @@ JSON profiles use the same keys.
 
 ```sh
 macnotify send --profile NAME [--title T] [--subtitle S] [--message M] [--sound S] [--open URL]
-               [--no-fallback] [--dry-run]
+               [--dry-run]
 ```
 
 Command-line flags override the profile's defaults. Pass an empty string (`--subtitle ""`)
 to clear a default.
 
-Exit codes: `0` delivered (through growlrrr or the osascript fallback), `1` delivery failed,
-`2` profile or usage error.
-
-### Fallback behavior
-
-If `grrr` is missing, its app can't be built, or `grrr send` fails, macnotify prints a
-`macnotify: warning: … falling back to osascript` line on stderr and sends the notification
-with `osascript`. The fallback keeps title, subtitle, message and sound, **but uses a
-generic icon and clicking it does nothing** (the click URL is lost). Use `--no-fallback`
-to make it fail with exit code 1 instead.
+Exit codes: `0` delivered, `1` delivery failed (growlrrr missing, its app couldn't be built,
+or `grrr send` failed; the reason is printed on stderr), `2` profile or usage error.
 
 ## First-run permission (once per profile)
 

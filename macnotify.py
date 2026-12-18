@@ -4,8 +4,8 @@
 Thin wrapper around growlrrr (https://github.com/moltenbits/growlrrr). Profiles
 live locally in ~/.config/macnotify/profiles/<name>.toml|json. On each send the
 profile + icon are hashed; if they changed (or the growlrrr app is missing) the
-per-profile app bundle is rebuilt automatically. If growlrrr is unavailable or
-fails, falls back to osascript (generic icon, no click action).
+per-profile app bundle is rebuilt automatically. Requires growlrrr; there is no
+fallback, so a send fails with a nonzero exit if growlrrr is missing or errors.
 """
 
 from __future__ import annotations
@@ -317,21 +317,7 @@ def grrr_send_cmd(grrr: str, profile: Profile, msg: Message) -> list[str]:
     return cmd
 
 
-def _applescript_str(s: str) -> str:
-    return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def osascript_cmd(msg: Message) -> list[str]:
-    script = f"display notification {_applescript_str(msg.message or ' ')}"
-    script += f" with title {_applescript_str(msg.title or 'macnotify')}"
-    if msg.subtitle:
-        script += f" subtitle {_applescript_str(msg.subtitle)}"
-    if msg.sound and msg.sound not in ("none", "default"):
-        script += f" sound name {_applescript_str(msg.sound)}"
-    return ["osascript", "-e", script]
-
-
-def send(profile: Profile, msg: Message, allow_fallback: bool = True) -> int:
+def send(profile: Profile, msg: Message) -> int:
     grrr = grrr_bin()
     error = "growlrrr (grrr) not found; install with: brew install moltenbits/tap/growlrrr"
     if grrr:
@@ -343,19 +329,8 @@ def send(profile: Profile, msg: Message, allow_fallback: bool = True) -> int:
             error = res.stderr.strip() or res.stdout.strip() or f"grrr exited {res.returncode}"
         except (RuntimeError, ProfileError, OSError, subprocess.TimeoutExpired) as exc:
             error = str(exc)
-    if not allow_fallback:
-        print(f"macnotify: error: {error}", file=sys.stderr)
-        return EXIT_FAILED
-    print(
-        f"macnotify: warning: {error}; falling back to osascript "
-        "(generic icon, no click action)",
-        file=sys.stderr,
-    )
-    res = run(osascript_cmd(msg), timeout=30)
-    if res.returncode != 0:
-        print(f"macnotify: error: osascript fallback failed: {res.stderr.strip()}", file=sys.stderr)
-        return EXIT_FAILED
-    return EXIT_OK
+    print(f"macnotify: error: {error}", file=sys.stderr)
+    return EXIT_FAILED
 
 
 # --- commands --------------------------------------------------------------
@@ -372,7 +347,7 @@ def cmd_send(args) -> int:
                           "message": asdict(msg), "grrr": grrr_send_cmd(grrr, profile, msg)},
                          indent=2, default=str, ensure_ascii=False))
         return EXIT_OK
-    return send(profile, msg, allow_fallback=not args.no_fallback)
+    return send(profile, msg)
 
 
 def render_toml(fields: dict) -> str:
@@ -467,7 +442,7 @@ def cmd_doctor(args) -> int:
            "TOML profiles need Python 3.11+; JSON profiles still work")
     grrr = grrr_bin()
     report(bool(grrr), f"growlrrr: {grrr or 'not found'}",
-           "brew install moltenbits/tap/growlrrr (sends will fall back to osascript)")
+           "brew install moltenbits/tap/growlrrr (sends fail without it)")
     apps = {}
     if grrr:
         ver = run([grrr, "--version"]).stdout.strip()
@@ -476,7 +451,6 @@ def cmd_doctor(args) -> int:
             apps = grrr_apps(grrr)
         except RuntimeError as exc:
             report(False, f"grrr apps list: {exc}")
-    report(shutil.which("osascript") is not None, "osascript fallback available")
     paths = list_profiles()
     report(bool(paths), f"profiles dir: {profiles_dir()} ({len(paths)} profile(s))",
            "create one with: macnotify profile add <name> --icon <png>")
@@ -518,7 +492,6 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--message", "-m")
     s.add_argument("--sound")
     s.add_argument("--open", metavar="URL", help="URL to open when clicked")
-    s.add_argument("--no-fallback", action="store_true", help="fail instead of using osascript")
     s.add_argument("--dry-run", action="store_true", help="print what would be sent")
     s.set_defaults(func=cmd_send)
 
